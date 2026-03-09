@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GALI77 - लाइव यूज़र पैनल</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <link rel="manifest" href="manifest.json?v=7">
+
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #121212; color: #ecf0f1; margin: 0; padding: 10px; text-align: center; overflow-x: hidden; }
+        .container { max-width: 800px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.8); position: relative; box-sizing: border-box; border: 1px solid #34495e;}
+        
+        #splashScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #121212; z-index: 10000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .spinner { border: 4px solid rgba(255,255,255,0.1); border-left-color: #f1c40f; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .splash-title { color: #f1c40f; font-size: 28px; font-weight: 900; margin: 0; letter-spacing: 2px; }
+
+        #authOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #121212; z-index: 9999; display: none; justify-content: center; align-items: center; }
+        .auth-box { background: #1e1e1e; padding: 30px; border-radius: 15px; text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.8); width: 90%; max-width: 350px; box-sizing: border-box; border: 1px solid #34495e;}
+        .auth-box h2 { margin-top: 0; color: #f1c40f; font-weight: 900; margin-bottom: 10px; font-size: 22px;}
+        .auth-desc { color: #bdc3c7; font-size: 14px; margin-bottom: 25px; line-height: 1.5; }
+        .google-btn { background: white; color: #333; border: none; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: 0.3s; }
+        .google-btn img { width: 20px; }
+        .google-btn:hover { background: #f1f1f1; transform: translateY(-2px); }
+
+        .header-box { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #1a252f, #2c3e50); color: white; padding: 15px 20px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 1px solid #34495e;}
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .header-right { display: flex; align-items: center; gap: 8px; }
+        .menu-icon { font-size: 22px; cursor: pointer; transition: 0.3s; color: white;}
+        .wallet-text { font-size: 18px; font-weight: bold; display: flex; align-items: center; gap: 6px; color: #f1c40f;}
+        
+        .wallet-btn { background: linear-gradient(to right, #f1c40f, #f39c12); color: #2c3e50; border: none; padding: 8px 12px; font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.5); }
+        .app-download-btn { background: linear-gradient(to right, #3498db, #2980b9); color: white; border: none; padding: 8px 12px; font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 5px;}
+        .app-download-btn:hover { background: linear-gradient(to right, #2980b9, #2471a3); }
+        
+        .side-menu { position: fixed; top: 0; left: -300px; width: 250px; height: 100%; background: #1a252f; color: white; z-index: 2000; transition: left 0.3s ease; box-shadow: 2px 0 15px rgba(0,0,0,0.8); text-align: left; padding-top: 20px; border-right: 1px solid #34495e;}
+        .side-menu.open { left: 0; }
+        .menu-close-btn { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #e74c3c; }
+        .menu-profile { text-align: center; padding: 20px 0; border-bottom: 1px solid #34495e; margin-bottom: 10px; }
+        .menu-profile img { width: 60px; border-radius: 50%; border: 2px solid #f1c40f; margin-bottom: 10px; }
+        .menu-item { padding: 15px 25px; font-size: 16px; border-bottom: 1px solid #2c3e50; cursor: pointer; display: flex; align-items: center; gap: 15px; color: #ecf0f1; font-weight: bold;}
+        .menu-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1500; }
+
+        .scrolling-notice-container { display: flex; background: linear-gradient(to right, #e67e22, #d35400); border-radius: 8px; margin-bottom: 15px; overflow: hidden; align-items: center; }
+        .notice-icon { background: #c0392b; padding: 8px 12px; }
+        .scrolling-content { flex: 1; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: bold; }
+        .scrolling-text { display: inline-block; padding-left: 100%; animation: scroll-left 15s linear infinite; }
+        @keyframes scroll-left { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+        .market-selector { display: flex; justify-content: space-between; background-color: #2c3e50; padding: 8px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #34495e; gap: 4px;}
+        .market-btn { flex: 1; padding: 10px 2px; background-color: #1a252f; color: #ecf0f1; border: 1px solid #34495e; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; white-space: nowrap; transition: 0.3s;}
+        .market-btn.active { background: linear-gradient(to bottom, #e74c3c, #c0392b); color: white; border-color: #a93226; }
+        .current-market-title { font-size: 20px; font-weight: 900; color: #e74c3c; margin-bottom: 10px; text-transform: uppercase; }
+        
+        .section-title { background: linear-gradient(to right, #34495e, #2c3e50); color: #f1c40f; padding: 6px; border-radius: 8px; margin-top: 15px; margin-bottom: 8px; font-size: 16px; font-weight: bold; }
+        .grid-container { background-color: #1a252f; padding: 6px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #34495e;}
+        .number-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } 
+        .number-cell { background: linear-gradient(to bottom, #34495e, #2c3e50); border: 1px solid #1a252f; border-radius: 4px; padding: 6px 0px; cursor: pointer; text-align: center; min-height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-sizing: border-box; transition: 0.3s;}
+        .num-main { font-size: 16px; font-weight: 900; color: #ecf0f1; } 
+        .bet-amount { font-size: 10px; color: #f1c40f; font-weight: 900; display: none; background: rgba(0, 0, 0, 0.5); padding: 1px 3px; border-radius: 3px; margin-top: 2px; }
+        
+        /* 🔴 1. दांव (Bet) वाला एनीमेशन (गोल्डन/ऑरेंज) 🔴 */
+        .betted-cell { background: linear-gradient(135deg, #f1c40f, #e67e22) !important; border: 2px solid #fff !important; box-shadow: 0 0 10px rgba(241, 196, 15, 0.8); animation: blink 1.5s infinite; }
+        .betted-cell .num-main { color: white !important; font-size: 18px; }
+        
+        /* 🔴 2. विजेता (Result) वाला एनीमेशन (हरा) 🔴 */
+        .winner-cell { background: linear-gradient(135deg, #2ecc71, #27ae60) !important; border: 2px solid #fff !important; box-shadow: 0 0 15px rgba(46, 204, 113, 0.9); animation: blink-fast 1s infinite; z-index: 10; position: relative;}
+        .winner-cell .num-main { color: white !important; font-size: 19px; }
+
+        @keyframes blink { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.8; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
+        @keyframes blink-fast { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-box { background: #1e1e1e; padding: 20px; border-radius: 15px; width: 300px; text-align: center; margin: 20px auto; border-top: 6px solid #e74c3c; color: white;}
+        .modal-title { font-size: 20px; font-weight: 900; margin-bottom: 10px; color: #f1c40f;}
+        .quick-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 15px; }
+        .quick-btn { background: linear-gradient(to bottom, #3498db, #2980b9); color: white; border: none; padding: 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size:13px;}
+        .manual-input { width: 100%; padding: 10px; margin-bottom: 15px; border: 2px solid #34495e; border-radius: 8px; font-size: 15px; text-align: center; font-weight:bold; box-sizing: border-box; background: #2c3e50; color: white;}
+        .action-btns { display: flex; justify-content: space-between; }
+        .close-btn, .submit-btn { padding: 10px; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; width: 48%; color: white; cursor: pointer;}
+        .close-btn { background: #7f8c8d; } .submit-btn { background: #2ecc71; }
+
+        .custom-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(255, 20, 147, 0.95); backdrop-filter: blur(5px); color: white; padding: 8px 15px; border-radius: 50px; box-shadow: 0 5px 15px rgba(0,0,0,0.4); font-size: 13px; font-weight: bold; z-index: 10000; text-align: center; border: 2px solid #e91e63; display: none; width: auto; max-width: 80%; white-space: nowrap; }
+        .custom-toast.error { background: rgba(231, 76, 60, 0.95); border-color: #c0392b; white-space: normal; border-radius: 10px; }
+
+        .wallet-section, .game-history-section, .wallet-history-section { display: none; background: transparent; margin-top: 10px; padding: 0; }
+        .accordion-btn { background: linear-gradient(135deg, #2c3e50, #34495e); color: white; cursor: pointer; padding: 15px; width: 100%; border: none; text-align: left; font-size: 16px; font-weight: bold; border-radius: 10px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
+        .accordion-btn.dep-color { background: linear-gradient(135deg, #2ecc71, #27ae60); } .accordion-btn.with-color { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .accordion-content { padding: 20px; background-color: #1a252f; display: none; border-radius: 10px; margin-bottom: 15px; border: 1px solid #34495e; color: white;}
+        .qr-section { background: #2c3e50; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px dashed #7f8c8d; display: flex; flex-direction: column; align-items: center;}
+        #displayQrCode { max-width: 130px; border-radius: 8px; border: 2px solid #f1c40f; margin-bottom: 10px; display: none; }
+        .upi-text { font-size: 14px; font-weight: bold; color: #f1c40f; margin: 4px 0; }
+        .copy-btn { background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; }
+        .accordion-content input, .accordion-content select { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #34495e; border-radius: 8px; font-size: 13px; text-align: center; box-sizing: border-box; font-weight:bold; background: #2c3e50; color: white;}
+        .accordion-content select { cursor: pointer; }
+        .action-btn-large { color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 14px; width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 6px; cursor: pointer;}
+        .dep-btn { background: #2ecc71; } .with-btn { background: #e74c3c; }
+        
+        .history-tabs-container { background: #1a252f; padding: 10px; border-radius: 12px; border: 1px solid #34495e; margin-top: 10px; overflow-x: auto;}
+        .history-tabs { display: flex; background: #2c3e50; padding: 4px; border-radius: 8px; margin-bottom: 10px; gap: 4px; }
+        .tab-btn { flex: 1; padding: 8px; cursor: pointer; background: transparent; border: none; border-radius: 6px; font-weight: bold; font-size: 13px; color: #bdc3c7;}
+        .tab-btn.active { background: #3498db; color: white; }
+        table { width: 100%; border-collapse: collapse; min-width: 350px; color: #ecf0f1;}
+        th, td { border: 1px solid #34495e; padding: 8px; font-size: 12px; text-align: center; }
+        th { background-color: #2c3e50; color: #f1c40f;}
+        .text-green { color: #2ecc71; font-weight: bold; } .text-red { color: #e74c3c; font-weight: bold; } .text-blue { color: #3498db; font-weight: bold; }
+        @media (max-width: 600px) { body { padding: 5px; } .container { padding: 10px; } .number-grid { gap: 2px; } .number-cell { min-height: 35px; padding: 4px 0px; border-radius: 3px;} .num-main { font-size: 13px; } .betted-cell .num-main { font-size: 15px; } .winner-cell .num-main { font-size: 16px; } .market-btn { font-size: 11px; padding: 8px 1px; } .header-box { padding: 10px 12px; } .wallet-text { font-size: 16px; } .app-download-btn span { display: none; } }
+    </style>
+</head>
+<body>
+
+<div id="splashScreen">
+    <div class="spinner"></div>
+    <h2 class="splash-title">GALI77</h2>
+    <p style="color: #bdc3c7; font-size: 14px; margin-top: 10px;">लोड हो रहा है...</p>
+</div>
+
+<div id="customToast" class="custom-toast"></div>
+
+<div id="authOverlay">
+    <div class="auth-box">
+        <h2><i class="fas fa-gamepad"></i> गेम में प्रवेश करें</h2>
+        <p class="auth-desc">बिना किसी पासवर्ड या OTP के, सिर्फ 1-क्लिक में सुरक्षित लॉगिन करें।</p>
+        <button class="google-btn" onclick="loginWithGoogle()">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google Logo">
+            Google से लॉगिन करें
+        </button>
+    </div>
+</div>
+
+<div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+<div class="side-menu" id="sideMenu">
+    <i class="fas fa-times menu-close-btn" onclick="toggleMenu()"></i>
+    <div class="menu-profile">
+        <img id="profileImage" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" alt="Profile">
+        <h3 id="profileName">उपयोगकर्ता</h3>
+        <p id="profileEmail" style="margin:0; font-size:12px; color:#bdc3c7;"></p>
+    </div>
+    <div class="menu-item" onclick="showGameHistory()"><i class="fas fa-gamepad"></i> गेम इतिहास</div>
+    <div class="menu-item" onclick="showWalletHistory()"><i class="fas fa-file-invoice-dollar"></i> वॉलेट हिस्ट्री</div>
+    <a href="https://wa.me/918890507374" target="_blank" class="menu-item" style="text-decoration:none;"><i class="fab fa-whatsapp" style="color:#2ecc71;"></i> सहायता (Help)</a>
+    <div class="menu-item" onclick="logoutUser()" style="color:#e74c3c; font-weight:bold; cursor:pointer;"><i class="fas fa-sign-out-alt"></i> लॉग आउट</div>
+</div>
+
+<div class="container" id="gamePanel" style="display: none;">
+    <div class="header-box">
+        <div class="header-left">
+            <i class="fas fa-bars menu-icon" onclick="toggleMenu()"></i>
+            <div class="wallet-text"><i class="fas fa-coins"></i> ₹ <span id="mainWalletBalance">0</span></div>
+        </div>
+        <div class="header-right">
+            <button class="app-download-btn" id="installBtn" onclick="installApp()"><i class="fas fa-download"></i> <span>App</span></button>
+            <button class="wallet-btn" onclick="showWallet()"><i class="fas fa-wallet"></i> वॉलेट</button>
+        </div>
+    </div>
+
+    <div class="scrolling-notice-container">
+        <div class="notice-icon"><i class="fas fa-bullhorn"></i></div>
+        <div class="scrolling-content"><div class="scrolling-text" id="displayNotice" style="color:white;">लोड हो रहा है...</div></div>
+    </div>
+
+    <div class="market-selector">
+        <button class="market-btn active" id="btn-GALI" onclick="switchMarket('GALI')">GALI <span id="btnResGALI">()</span></button>
+        <button class="market-btn" id="btn-DESAVAR" onclick="switchMarket('DESAVAR')">DESAVAR <span id="btnResDESAVAR">()</span></button>
+        <button class="market-btn" id="btn-FARIDABAD" onclick="switchMarket('FARIDABAD')">FB <span id="btnResFARIDABAD">()</span></button>
+        <button class="market-btn" id="btn-GAZIABAD" onclick="switchMarket('GAZIABAD')">GB <span id="btnResGAZIABAD">()</span></button>
+    </div>
+
+    <div class="current-market-title" id="currentMarketTitle">GALI बोर्ड</div>
+
+    <div class="section-title">1 से 100 नंबर</div><div class="grid-container"><div class="number-grid" id="mainGrid"></div></div>
+    <div class="section-title">अंदर हरूफ</div><div class="grid-container"><div class="number-grid" id="andarGrid"></div></div>
+    <div class="section-title">बाहर हरूफ</div><div class="grid-container"><div class="number-grid" id="baharGrid"></div></div>
+</div>
+
+<div class="container wallet-section" id="walletPanel">
+    <div class="header-box">
+        <div class="header-left"><div class="wallet-text"><i class="fas fa-wallet"></i> ₹ <span id="walletPanelBalance">0</span></div></div>
+        <button class="wallet-btn" onclick="backToGame()"><i class="fas fa-gamepad"></i> वापस</button>
+    </div>
+    
+    <button class="accordion-btn dep-color" onclick="toggleAccordion('depositPanelBox')"><i class="fas fa-hand-holding-usd"></i> सिक्के जमा करें (Deposit)</button>
+    <div id="depositPanelBox" class="accordion-content">
+        <select id="paymentChannelSelect" onchange="changePaymentChannel()"><option value="1">पेमेंट चैनल 1</option><option value="2">पेमेंट चैनल 2</option></select>
+        <div class="qr-section"><img id="displayQrCode" src=""><i class="fas fa-qrcode qr-icon" id="defaultQrIcon" style="color:white;"></i><p class="upi-text" id="displayAdminUpi">लोड हो रहा है...</p><button class="copy-btn" onclick="copyUpi()"><i class="fas fa-copy"></i> UPI कॉपी करें</button></div>
+        <input type="number" id="depositAmount" placeholder="राशि (न्यूनतम ₹50, अधिकतम ₹1,00,000)">
+        <input type="number" id="depositUtr" placeholder="12 अंकों का UTR नंबर">
+        <button class="action-btn-large dep-btn" onclick="submitDeposit()"><i class="fas fa-paper-plane"></i> जमा अनुरोध सबमिट करें</button>
+    </div>
+
+    <button class="accordion-btn with-color" onclick="toggleAccordion('withdrawPanelBox')"><i class="fas fa-university"></i> सिक्के निकालें (Withdraw)</button>
+    <div id="withdrawPanelBox" class="accordion-content">
+        <select id="withdrawMethodSelect" onchange="changeWithdrawMethod()"><option value="upi">UPI ID में लें</option><option value="bank">बैंक अकाउंट (Bank Transfer) में लें</option></select>
+        <div id="upiWithdrawForm"><input type="text" id="withdrawUpi" placeholder="पैसे प्राप्त करने के लिए अपनी UPI ID"></div>
+        <div id="bankWithdrawForm" style="display: none;">
+            <input type="text" id="bankHolderName" placeholder="खाता धारक का नाम (Account Holder Name)">
+            <input type="text" id="bankName" placeholder="बैंक का नाम (Bank Name)">
+            <input type="text" id="bankIfsc" placeholder="IFSC कोड">
+            <input type="number" id="bankAccNo" placeholder="खाता संख्या (Account Number)">
+            <input type="number" id="bankReAccNo" placeholder="खाता संख्या दोबारा (Re-enter Account)">
+        </div>
+        <input type="number" id="withdrawAmount" placeholder="राशि (न्यूनतम ₹100, अधिकतम ₹1,00,000)">
+        <button class="action-btn-large with-btn" onclick="submitWithdraw()"><i class="fas fa-arrow-up"></i> निकासी का अनुरोध करें</button>
+    </div>
+</div>
+
+<div class="container wallet-history-section" id="walletHistoryPanel">
+    <div class="header-box">
+        <div class="header-left"><div class="wallet-text"><i class="fas fa-file-invoice-dollar"></i> वॉलेट हिस्ट्री</div></div>
+        <button class="wallet-btn" onclick="backToGame()"><i class="fas fa-arrow-left"></i> वापस</button>
+    </div>
+    <div class="history-tabs-container">
+        <div class="history-tabs"><button class="tab-btn active" onclick="switchTab('deposit')">जमा इतिहास</button><button class="tab-btn" onclick="switchTab('withdraw')">निकासी इतिहास</button></div>
+        <div id="depositHistory" class="history-container active"><table><thead><tr><th>दिनांक / समय</th><th>UTR</th><th>राशि</th><th>स्थिति</th></tr></thead><tbody id="depositTableBody"></tbody></table></div>
+        <div id="withdrawHistory" class="history-container"><table><thead><tr><th>दिनांक / समय</th><th>डिटेल</th><th>राशि</th><th>स्थिति</th></tr></thead><tbody id="withdrawTableBody"></tbody></table></div>
+    </div>
+</div>
+
+<div class="container game-history-section" id="gameHistoryPanel">
+    <div class="header-box">
+        <div class="header-left"><div class="wallet-text"><i class="fas fa-gamepad"></i> गेम इतिहास</div></div>
+        <button class="wallet-btn" onclick="backToGame()"><i class="fas fa-arrow-left"></i> वापस</button>
+    </div>
+    <div class="history-tabs-container"><table style="width:100%;"><thead><tr><th>दिनांक / समय</th><th>बाज़ार</th><th>नंबर</th><th>दांव (₹)</th></tr></thead><tbody id="gameHistoryTableBody"></tbody></table></div>
+</div>
+
+<div class="modal-overlay" id="betModal">
+    <div class="modal-box">
+        <div class="modal-title" id="modalTitle">नंबर: X</div>
+        <p style="color: #bdc3c7; font-weight: bold; margin-top: -5px; margin-bottom: 15px;" id="modalMarketName">बाज़ार: GALI</p>
+        <div class="quick-amounts">
+            <button class="quick-btn" onclick="addQuickAmt(10)">+ 10</button><button class="quick-btn" onclick="addQuickAmt(20)">+ 20</button><button class="quick-btn" onclick="addQuickAmt(50)">+ 50</button>
+            <button class="quick-btn" onclick="addQuickAmt(100)">+ 100</button><button class="quick-btn" onclick="addQuickAmt(500)">+ 500</button><button class="quick-btn" onclick="addQuickAmt(1000)">+ 1000</button>
+        </div>
+        <input type="number" id="manualAmount" class="manual-input" placeholder="दांव (₹5 - ₹1,00,000)">
+        <div class="action-btns"><button class="close-btn" onclick="closeModal()">रद्द करें</button><button class="submit-btn" onclick="confirmBet()">दांव लगाएं</button></div>
+    </div>
+</div>
+
+<script>
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js?v=7'); }
+    let deferredPrompt; window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+    function installApp() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt = null; }); } }
+
+    const firebaseConfig = { apiKey: "AIzaSyBr9Dv5uKWCds6N0kb3hGxBArtN6gVgdkY", authDomain: "faridabasgames.firebaseapp.com", databaseURL: "https://faridabasgames-default-rtdb.firebaseio.com", projectId: "faridabasgames", storageBucket: "faridabasgames.firebasestorage.app", messagingSenderId: "116676523074", appId: "1:116676523074:web:f4840b6ceb64d6c4b0a9db" };
+    firebase.initializeApp(firebaseConfig); const db = firebase.database(); const auth = firebase.auth(); const provider = new firebase.auth.GoogleAuthProvider();
+
+    let currentUser = null; let globalBalance = 0; let currentMarket = "GALI";
+    let marketBets = JSON.parse(localStorage.getItem('userBets')) || { "GALI": {}, "DESAVAR": {}, "FARIDABAD": {}, "GAZIABAD": {} }; 
+    let processedResults = JSON.parse(localStorage.getItem('processedResults')) || {};
+    let marketTimings = {}; let liveResultsData = {}; let activeCellId = null; let activeCellDisplay = ""; let appSettings = {}; 
+
+    function showToast(msg, type='success') { let t = document.getElementById('customToast'); t.className = 'custom-toast ' + (type === 'error' ? 'error' : ''); t.innerHTML = msg; t.style.display = 'block'; setTimeout(() => { t.style.display = 'none'; }, 1000); }
+    function toggleAccordion(id) { let p = document.getElementById(id); if (p.style.display === "block") { p.style.display = "none"; } else { document.getElementById('depositPanelBox').style.display = 'none'; document.getElementById('withdrawPanelBox').style.display = 'none'; p.style.display = "block"; } }
+    function changeWithdrawMethod() { let m = document.getElementById("withdrawMethodSelect").value; if(m === "upi") { document.getElementById("upiWithdrawForm").style.display = "block"; document.getElementById("bankWithdrawForm").style.display = "none"; } else { document.getElementById("upiWithdrawForm").style.display = "none"; document.getElementById("bankWithdrawForm").style.display = "block"; } }
+
+    function loginWithGoogle() { document.getElementById('authOverlay').style.display = 'none'; document.getElementById('splashScreen').style.display = 'flex'; auth.signInWithPopup(provider).catch((error) => { document.getElementById('splashScreen').style.display = 'none'; document.getElementById('authOverlay').style.display = 'flex'; showToast("लॉगिन फेल: " + error.message, "error"); }); }
+    function logoutUser() { auth.signOut().then(() => { window.location.reload(); }); }
+
+    auth.onAuthStateChanged((user) => { document.getElementById('splashScreen').style.display = 'none'; if (user) { initApp(user); } else { document.getElementById('authOverlay').style.display = 'flex'; } });
+
+    function initApp(user) {
+        currentUser = user; document.getElementById('gamePanel').style.display = 'block'; 
+        document.getElementById('profileName').innerText = user.displayName || "उपयोगकर्ता"; document.getElementById('profileEmail').innerText = user.email;
+        if(user.photoURL) document.getElementById('profileImage').src = user.photoURL;
+
+        generateMainGrid(); generateHarufGrid('andarGrid', 'A'); generateHarufGrid('baharGrid', 'B');
+        db.ref('market_timings').on('value', snap => { marketTimings = snap.val() || {}; });
+        db.ref('users/' + currentUser.uid + '/balance').on('value', snap => { globalBalance = snap.val() || 0; document.getElementById('mainWalletBalance').innerText = globalBalance; if(document.getElementById('walletPanelBalance')) document.getElementById('walletPanelBalance').innerText = globalBalance; });
+        db.ref('settings').on('value', snap => { const d = snap.val(); if(d) { appSettings = d; if(d.notice) document.getElementById('displayNotice').innerText = d.notice; changePaymentChannel(); } });
+        db.ref('live_results').on('value', snap => { let res = snap.val(); if(res) { liveResultsData = res; ['GALI', 'DESAVAR', 'FARIDABAD', 'GAZIABAD'].forEach(market => { if(res[market]) { let marketTime = res[market].time; if (processedResults[market] !== marketTime) { checkWinning(market, res[market].number); processedResults[market] = marketTime; localStorage.setItem('processedResults', JSON.stringify(processedResults)); } } }); refreshGridDisplay(); } });
+        
+        db.ref('deposits').orderByChild('uid').equalTo(currentUser.uid).on('value', snap => { let tb = document.getElementById("depositTableBody"); tb.innerHTML = ''; snap.forEach(c => { let d = c.val(); let clr = d.status === 'मंज़ूर' ? '#2ecc71' : (d.status === 'अस्वीकार' ? '#e74c3c' : '#f39c12'); let reasonHTML = d.reason ? `<br><small style="color:#e74c3c;">(${d.reason})</small>` : ''; let displayTime = d.time ? d.time.replace(', ', '<br><span style="font-size:9px; color:#bdc3c7;">') + '</span>' : ''; tb.innerHTML = `<tr><td style="font-size:11px; line-height:1.4;">${displayTime}</td><td>${d.utr}</td><td class="text-green">+₹${d.amount}</td><td style="color:${clr};">${d.status} ${reasonHTML}</td></tr>` + tb.innerHTML; }); });
+        db.ref('withdrawals').orderByChild('uid').equalTo(currentUser.uid).on('value', snap => { let tb = document.getElementById("withdrawTableBody"); tb.innerHTML = ''; snap.forEach(c => { let d = c.val(); let clr = d.status === 'मंज़ूर' ? '#2ecc71' : (d.status === 'अस्वीकार' ? '#e74c3c' : '#f39c12'); let reasonHTML = d.reason ? `<br><small style="color:#e74c3c;">(${d.reason})</small>` : ''; let displayTime = d.time ? d.time.replace(', ', '<br><span style="font-size:9px; color:#bdc3c7;">') + '</span>' : ''; tb.innerHTML = `<tr><td style="font-size:11px; line-height:1.4;">${displayTime}</td><td style="font-size:9px; text-align:left;">${d.upi}</td><td class="text-red">-₹${d.amount}</td><td style="color:${clr};">${d.status} ${reasonHTML}</td></tr>` + tb.innerHTML; }); });
+        db.ref('game_history/' + currentUser.uid).orderByChild('ts').limitToLast(100).on('value', snap => { let tb = document.getElementById("gameHistoryTableBody"); tb.innerHTML = ''; let rows = []; snap.forEach(c => { let d = c.val(); let clr = d.type === 'win' ? 'text-green' : 'text-red'; let sign = d.type === 'win' ? '+' : '-'; let winLabel = d.type === 'win' ? 'विजेता' : 'दांव'; let displayTime = d.time ? d.time.replace(', ', '<br><span style="font-size:9px; color:#bdc3c7;">') + '</span>' : ''; rows.unshift(`<tr><td style="font-size:11px; line-height:1.4;">${displayTime}</td> <td class="text-blue">${d.market}</td> <td><b>${winLabel} (${d.number})</b></td> <td class="${clr}">${sign} ₹ ${d.amount}</td></tr>`); }); tb.innerHTML = rows.join(''); });
+        
+        setInterval(refreshGridDisplay, 60000); 
+    }
+
+    function changePaymentChannel() { let channel = document.getElementById("paymentChannelSelect").value; let qrIcon = document.getElementById('defaultQrIcon'); let qrImg = document.getElementById('displayQrCode'); let upiText = document.getElementById('displayAdminUpi'); if(channel === "1") { upiText.innerText = appSettings.upi1 || "Not Set"; if(appSettings.qr1) { qrImg.src = appSettings.qr1; qrImg.style.display = 'block'; qrIcon.style.display = 'none'; } else { qrImg.style.display = 'none'; qrIcon.style.display = 'block'; } } else { upiText.innerText = appSettings.upi2 || "Not Set"; if(appSettings.qr2) { qrImg.src = appSettings.qr2; qrImg.style.display = 'block'; qrIcon.style.display = 'none'; } else { qrImg.style.display = 'none'; qrIcon.style.display = 'block'; } } }
+    function convertTo24(hStr, mStr, ampm) { let h = parseInt(hStr); if(ampm === "PM" && h < 12) h += 12; if(ampm === "AM" && h === 12) h = 0; return h * 60 + parseInt(mStr); }
+    function isMarketClosed(market) { let t = marketTimings[market]; if(!t || !t.cH || !t.oH) return false; let now = new Date(); let currentMins = now.getHours() * 60 + now.getMinutes(); let closeMins = convertTo24(t.cH, t.cM, t.cAP); let openMins = convertTo24(t.oH, t.oM, t.oAP); if (closeMins < openMins) return currentMins >= closeMins && currentMins < openMins; else return currentMins >= closeMins || currentMins < openMins; }
+
+    function checkWinning(market, winNumStr) { 
+        let bets = marketBets[market]; 
+        if (!bets || Object.keys(bets).length === 0) return; 
+        let winNumInt = parseInt(winNumStr); 
+        let formattedWinStr = (winNumInt === 100) ? "00" : (winNumInt < 10 ? "0" + winNumInt : winNumInt.toString()); 
+        let andar = formattedWinStr.charAt(0) + "a"; 
+        let bahar = formattedWinStr.charAt(1) + "b"; 
+        let exactNum = winNumInt.toString(); 
+        let totalWin = 0; 
+        if (bets[exactNum]) totalWin += bets[exactNum] * 90; 
+        if (bets[andar]) totalWin += bets[andar] * 9; 
+        if (bets[bahar]) totalWin += bets[bahar] * 9; 
+        if (totalWin > 0) { 
+            db.ref('users/' + currentUser.uid + '/balance').transaction(curr => (curr || 0) + totalWin); 
+            showToast(`🎉 बधाई हो! ${market} में ${formattedWinStr} खुला है।`, 'success'); 
+            db.ref('game_history/' + currentUser.uid).push({ market: market, number: formattedWinStr, amount: totalWin, time: new Date().toLocaleString('hi-IN'), ts: Date.now(), type: 'win' }); 
+        } else { 
+            showToast(`😔 ${market} में ${formattedWinStr} आया। आप हार गए।`, 'error'); 
+        } 
+        
+        // 🔴 रिज़ल्ट आने के बाद दांव का डेटा खाली हो जाता है (जिससे एनीमेशन अपने आप हट जाएगा) 🔴
+        marketBets[market] = {}; 
+        localStorage.setItem('userBets', JSON.stringify(marketBets)); 
+    }
+
+    function toggleMenu() { let m = document.getElementById("sideMenu"); let o = document.getElementById("menuOverlay"); m.classList.toggle("open"); o.style.display = m.classList.contains("open") ? "block" : "none"; }
+    function showWallet() { document.querySelectorAll('.container').forEach(c=>c.style.display='none'); document.getElementById("walletPanel").style.display = "block"; if (document.getElementById("sideMenu").classList.contains("open")) toggleMenu(); }
+    function showGameHistory() { document.querySelectorAll('.container').forEach(c=>c.style.display='none'); document.getElementById("gameHistoryPanel").style.display = "block"; if (document.getElementById("sideMenu").classList.contains("open")) toggleMenu(); }
+    function showWalletHistory() { document.querySelectorAll('.container').forEach(c=>c.style.display='none'); document.getElementById("walletHistoryPanel").style.display = "block"; if (document.getElementById("sideMenu").classList.contains("open")) toggleMenu(); }
+    function backToGame() { document.querySelectorAll('.container').forEach(c=>c.style.display='none'); document.getElementById("gamePanel").style.display = "block"; }
+    function copyUpi() { navigator.clipboard.writeText(document.getElementById("displayAdminUpi").innerText); showToast("UPI ID कॉपी हो गई!"); }
+    function switchMarket(marketName) { document.querySelectorAll(".market-btn").forEach(b=>b.classList.remove("active")); document.getElementById("btn-" + marketName).classList.add("active"); currentMarket = marketName; document.getElementById("currentMarketTitle").innerText = marketName + " बोर्ड"; refreshGridDisplay(); }
+
+    function refreshGridDisplay() { 
+        let now = new Date().getTime(); 
+        ['GALI', 'DESAVAR', 'FARIDABAD', 'GAZIABAD'].forEach(market => { 
+            if (liveResultsData[market] && (now - liveResultsData[market].time <= 7200000)) { 
+                let winNumInt = parseInt(liveResultsData[market].number); let formattedWinStr = (winNumInt === 100) ? "00" : (winNumInt < 10 ? "0" + winNumInt : winNumInt.toString()); document.getElementById('btnRes' + market).innerText = `(${formattedWinStr})`; 
+            } else { document.getElementById('btnRes' + market).innerText = "()"; } 
+        }); 
+        
+        // 🔴 पहले सारे पुराने एनीमेशन हटा दें 🔴
+        document.querySelectorAll('.number-cell').forEach(cell => {
+            cell.classList.remove('winner-cell', 'betted-cell');
+        }); 
+        document.querySelectorAll(".bet-amount").forEach(b => { b.innerText = "₹ 0"; b.style.display = "none"; }); 
+        
+        // 🔴 1. जिस नंबर पर दांव लगा है, उस पर ऑरेंज एनीमेशन लगाएं 🔴
+        for (let cellId in marketBets[currentMarket]) { 
+            if (marketBets[currentMarket][cellId] > 0) { 
+                let bt = document.getElementById("bet-text-" + cellId); 
+                if (bt) { 
+                    bt.innerText = "₹ " + marketBets[currentMarket][cellId]; 
+                    bt.style.display = "block"; 
+                    let cell = document.getElementById("cell-" + cellId);
+                    if (cell) cell.classList.add('betted-cell');
+                } 
+            } 
+        } 
+        
+        // 🔴 2. जो नंबर रिज़ल्ट में खुला है (पिछले 2 घंटे के अंदर), उस पर हरा एनीमेशन लगाएं 🔴
+        if (liveResultsData[currentMarket] && (now - liveResultsData[currentMarket].time <= 7200000)) { 
+            let winNumInt = parseInt(liveResultsData[currentMarket].number); 
+            let fw = (winNumInt === 100) ? "00" : (winNumInt < 10 ? "0" + winNumInt : winNumInt.toString()); 
+            let aCell = document.getElementById("cell-" + fw.charAt(0) + "a"); 
+            let bCell = document.getElementById("cell-" + fw.charAt(1) + "b"); 
+            let numCell = document.getElementById("cell-" + winNumInt); 
+            
+            // अगर दांव और रिज़ल्ट एक ही नंबर पर हैं, तो हरा वाला हावी (Override) रहेगा
+            if(numCell) { numCell.classList.remove('betted-cell'); numCell.classList.add("winner-cell"); } 
+            if(aCell) { aCell.classList.remove('betted-cell'); aCell.classList.add("winner-cell"); } 
+            if(bCell) { bCell.classList.remove('betted-cell'); bCell.classList.add("winner-cell"); } 
+        } 
+    }
+
+    function generateMainGrid() { let grid = document.getElementById("mainGrid"); for (let i=1; i<=100; i++) { let disp = i < 10 ? '0' + i : i.toString(); grid.appendChild(createCell(i.toString(), disp)); } }
+    function generateHarufGrid(containerId, suffix) { let grid = document.getElementById(containerId); for (let i=0; i<=9; i++) grid.appendChild(createCell(i+suffix.toLowerCase(), i+suffix.toUpperCase())); }
+    function createCell(id, display) { let div = document.createElement("div"); div.className = "number-cell"; div.id = "cell-" + id; div.onclick = () => openModal(id, display); div.innerHTML = `<div class="num-main">${display}</div><div class="bet-amount" id="bet-text-${id}"></div>`; return div; }
+
+    function openModal(id, display) { if (isMarketClosed(currentMarket)) { let t = marketTimings[currentMarket]; return showToast(`🚫 अभी दांव बंद है!<br>यह ${t.oH}:${t.oM} ${t.oAP} पर खुलेगा।`, 'error'); } activeCellId = id; activeCellDisplay = display; document.getElementById("modalTitle").innerText = "नंबर: " + display; document.getElementById("modalMarketName").innerText = "बाज़ार: " + currentMarket; document.getElementById("manualAmount").value = ""; document.getElementById("betModal").style.display = "flex"; }
+    function closeModal() { document.getElementById("betModal").style.display = "none"; }
+    function addQuickAmt(val) { let inp = document.getElementById("manualAmount"); inp.value = (parseInt(inp.value)||0) + val; }
+
+    function confirmBet() { let amt = parseInt(document.getElementById("manualAmount").value); if (isNaN(amt) || amt < 5 || amt > 100000) return showToast("दांव ₹5 से ₹1,00,000 के बीच रखें!", 'error'); if (amt > globalBalance) return showToast("बैलेंस कम है!", 'error'); db.ref('users/' + currentUser.uid + '/balance').set(globalBalance - amt).then(() => { db.ref('pools/' + currentMarket).transaction(c => (c || 0) + amt); if (!marketBets[currentMarket][activeCellId]) marketBets[currentMarket][activeCellId] = 0; marketBets[currentMarket][activeCellId] += amt; localStorage.setItem('userBets', JSON.stringify(marketBets)); refreshGridDisplay(); db.ref('game_history/' + currentUser.uid).push({ market: currentMarket, number: activeCellDisplay, amount: amt, time: new Date().toLocaleString('hi-IN'), ts: Date.now(), type: 'bet' }); showToast(`₹${amt} का दांव लगा!`); closeModal(); }); }
+
+    function switchTab(tab) { document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.history-container').forEach(c=>c.classList.remove('active')); if (tab === 'deposit') { document.querySelectorAll('.tab-btn')[0].classList.add('active'); document.getElementById("depositHistory").classList.add("active"); } else { document.querySelectorAll('.tab-btn')[1].classList.add('active'); document.getElementById("withdrawHistory").classList.add("active"); } }
+
+    function submitDeposit() { let amt = parseInt(document.getElementById("depositAmount").value); let utr = document.getElementById("depositUtr").value; if (isNaN(amt) || amt < 50 || amt > 100000) return showToast("न्यूनतम ₹50 दर्ज करें!", 'error'); if (utr.length < 12) return showToast("सही UTR दर्ज करें!", 'error'); db.ref('deposits').push({ uid: currentUser.uid, phone: currentUser.email, amount: amt, utr: utr, time: new Date().toLocaleString('hi-IN'), ts: Date.now(), status: "प्रतीक्षा में" }).then(() => { document.getElementById("depositAmount").value = ""; document.getElementById("depositUtr").value = ""; showToast("अनुरोध भेजा गया!"); }); }
+    
+    function submitWithdraw() { let amt = parseInt(document.getElementById("withdrawAmount").value); let m = document.getElementById("withdrawMethodSelect").value; let fDet = ""; if (isNaN(amt) || amt < 100 || amt > 100000) return showToast("न्यूनतम ₹100 दर्ज करें!", 'error'); if (amt > globalBalance) return showToast("बैलेंस कम है!", 'error'); if (m === "upi") { let upi = document.getElementById("withdrawUpi").value; if (!upi) return showToast("UPI ID दर्ज करें!", 'error'); fDet = upi; } else { let n = document.getElementById("bankHolderName").value; let bn = document.getElementById("bankName").value; let ifsc = document.getElementById("bankIfsc").value; let acc = document.getElementById("bankAccNo").value; let racc = document.getElementById("bankReAccNo").value; if(!n || !bn || !ifsc || !acc || !racc) return showToast("पूरी डिटेल भरें!", "error"); if(acc !== racc) return showToast("अकाउंट मैच नहीं हुए!", "error"); fDet = `A/C: ${acc} | IFSC: ${ifsc} | Bank: ${bn} | Name: ${n}`; } db.ref('users/' + currentUser.uid + '/balance').set(globalBalance - amt).then(() => { db.ref('withdrawals').push({ uid: currentUser.uid, phone: currentUser.email, amount: amt, upi: fDet, time: new Date().toLocaleString('hi-IN'), ts: Date.now(), status: "प्रतीक्षा में" }).then(() => { document.getElementById("withdrawAmount").value = ""; document.getElementById("withdrawUpi").value = ""; document.getElementById("bankHolderName").value = ""; document.getElementById("bankName").value = ""; document.getElementById("bankIfsc").value = ""; document.getElementById("bankAccNo").value = ""; document.getElementById("bankReAccNo").value = ""; showToast("निकासी अनुरोध भेजा गया!"); }); }); }
+</script>
+
+</body>
+</html>
